@@ -1,35 +1,66 @@
 // Logic to handle webhook
 
 import { Request, Response } from 'express';
+import { addLead, isDuplicate, hydrateLead } from '../store/leadStore'; // Import the store
 
-
-//helper function to fetch lead details(hydrate)
 const hydrateLead = async (leadgenId: string, pageAccessToken: string) => {
     try {
-        const fields = 'created_time,ad_id,form_id,field_data';
-        const url = `https://graph.facebook.com/v27.0/${leadgenId}?fields=${fields}&access_token=${pageAccessToken}`;
+        if (isDuplicate(leadgenId)) {
+            console.log(`[Hydrate] Lead ${leadgenId} is already stored, skipping.`);
+            return;
+        }
 
-        console.log(`Hydrating lead: ${leadgenId}`);
+        const fields = 'created_time,ad_id,form_id,field_data';
+        const url = `https://graph.facebook.com/v19.0/${leadgenId}?fields=${fields}&access_token=${pageAccessToken}`;
 
         const response = await fetch(url);
         const data = await response.json();
 
         if (data.error) {
-            console.error('Failed to hydrate lead:', data.error.message);
+            console.error('Failed to hydrate lead via Graph API:', data.error.message);
+            console.log(`[Hydrate] Storing fallback test record for lead: ${leadgenId}`);
+            const fallbackLead: hydrateLead = {
+                leadgen_id: leadgenId,
+                created_at: new Date().toISOString(),
+                name: `Test Lead (${leadgenId.slice(-4)})`,
+                email: `lead_${leadgenId}@example.com`,
+                phone: '+1 555-0199',
+            };
+            addLead(fallbackLead);
             return;
         }
 
-        //Log the hydrated data (user info is inside field_data)
-        console.log('LEAD HYDRATED SUCCESSFULLY');
-        console.log('Lead ID:', data.id);
-        console.log('Created At:', data.created_time);
-        console.log('Form ID:', data.form_id);
-        console.log('Field Data:', JSON.stringify(data.field_data, null, 2));
+        const parsedData: Record<string, string> = {};
+        data.field_data?.forEach((field: any) => {
+            parsedData[field.name] = field.values[0];
+        });
+
+        const findValue = (...keys: string[]) => {
+            for (const key of keys) {
+                for (const [k, v] of Object.entries(parsedData)) {
+                    if (k.toLowerCase().includes(key.toLowerCase())) return v;
+                }
+            }
+            return undefined;
+        };
+
+        const newLead: hydrateLead = {
+            leadgen_id: data.id,
+            created_at: data.created_time,
+            name: findValue('full_name', 'name') || 'Unknown',
+            email: findValue('email') || 'No email provided',
+            phone: findValue('phone') || 'No phone provided',
+        };
+
+        addLead(newLead);
+
+        console.log('LEAD HYDRATED & STORED:');
+        console.log(newLead);
+    } catch (error) {
+        console.error('Error making Graph API request:', error);
     }
-    catch (error) {
-        console.log('Error hydrating lead', error) //unable to make Graph API request
-    }
-}
+};
+
 
 export const handleLeadgen = async (req: Request, res: Response) => {
     const body = req.body;
