@@ -10,7 +10,13 @@ dotenv.config();
 const app: Application = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
+app.use(
+    express.json({
+        verify: (req: Request, res, buf) => {
+            req.rawBody = buf;
+        }
+    })
+);
 
 // Routes
 app.use("/webhook", webhookRoutes);
