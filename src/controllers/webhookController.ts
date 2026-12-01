@@ -62,35 +62,6 @@ const hydrateLead = async (leadgenId: string, pageAccessToken: string) => {
 };
 
 
-export const handleLeadgen = async (req: Request, res: Response) => {
-    const body = req.body;
-    res.status(200).send('Event Received');
-
-    try {
-        if (body.object === 'page') {
-            body.entry.forEach((entry: any) => {
-                if (entry.changes && entry.changes[0].field === 'leadgen') {
-                    const leadData = entry.changes[0].value;
-                    const leadgenId = leadData.leadgen_id;
-
-                    console.log(`Webhook received for Leadgen ID: ${leadgenId}`);
-
-                    //Trigger the hydration function asynchronously
-                    if (process.env.ACCESS_TOKEN) {
-                        hydrateLead(leadgenId, process.env.ACCESS_TOKEN);
-                    }
-                    else {
-                        console.error('ACCESS_TOKEN is missing from .env');
-                    }
-                }
-            });
-        }
-    }
-    catch (error) {
-        console.log('Error handling leadgen', error)
-    }
-}
-
 export const verifyWebhook = (req: Request, res: Response) => {
     // to verify parameters sent by Meta
     const mode = req.query['hub.mode'];
