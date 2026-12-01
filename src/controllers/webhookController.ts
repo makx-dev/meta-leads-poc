@@ -105,7 +105,7 @@ export const verifyWebhook = (req: Request, res: Response) => {
         }
         else {
             console.log('Verification failed')
-            res.sendStatus(403);
+            return res.sendStatus(403);
         }
     }
     return res.sendStatus(400); //if mode/token is not present
